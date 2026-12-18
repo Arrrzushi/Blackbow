@@ -1,35 +1,23 @@
-# dependencies
 node_modules/
-
-# expo
-.expo/
 dist/
-web-build/
+.expo/
 expo-env.d.ts
 
-# native
-*.orig.*
+# copied from node_modules by scripts/copy-canvaskit.mjs
+public/canvaskit.wasm
+
+# created by expo prebuild
+/ios
+/android
+
+*.tsbuildinfo
+*.log
+.env
+.env.*
 *.jks
 *.p8
 *.p12
 *.key
-*.mobileprovision
-
-# metro
-.metro-health-check*
-
-# debug
-npm-debug.*
-yarn-debug.*
-yarn-error.*
-
-# macos
-.DS_Store
 *.pem
-
-# local env files
-.env*.local
-
-# typescript
-*.tsbuildinfo
-expo-env.d.ts
+*.mobileprovision
+.DS_Store

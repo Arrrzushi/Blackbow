@@ -1,0 +1,119 @@
+import { makeStrip, type Strip } from './strip';
+
+/** Nodes in one half of a bow: a loop out and back, then a tail. */
+export const LOOP_NODES = 19;
+export const TAIL_NODES = 10;
+export const HALF_NODES = LOOP_NODES + TAIL_NODES;
+/** The loop turns from its back layer to its front layer here. */
+export const LOOP_TIP = (LOOP_NODES - 1) / 2;
+
+export interface BowShape {
+  /** Length of a loop, knot to tip. */
+  size: number;
+  /** Half width of the ribbon. */
+  half: number;
+  /** Angle the loops rise above level, radians. */
+  lift: number;
+  /** How far the loop tips hang, as a share of size. */
+  droop: number;
+  /** How open the loops are, 0 pressed flat to 1 round. */
+  open: number;
+  /** Loop length multipliers, right then left. Goes to 0 as the bow is pulled apart. */
+  right: number;
+  left: number;
+  /** Tail lengths, as a share of size. */
+  tail: number;
+  /** Tail spread from straight down, radians. */
+  spread: number;
+}
+
+export const BOW: BowShape = {
+  size: 96,
+  half: 26,
+  lift: 0.34,
+  droop: 0.22,
+  open: 0.7,
+  right: 1,
+  left: 1,
+  tail: 1.2,
+  spread: 0.6,
+};
+
+const ease = (t: number) => {
+  'worklet';
+  const c = t < 0 ? 0 : t > 1 ? 1 : t;
+  return c * c * (3 - 2 * c);
+};
+
+/**
+ * Writes one half of a bow into a strip, around the knot at (kx, ky).
+ * side is 1 for the right half and -1 for the left.
+ */
+export function poseHalf(out: Strip, b: BowShape, side: number, kx: number, ky: number): void {
+  'worklet';
+  const grow = side > 0 ? b.right : b.left;
+  const L = b.size * grow;
+  const ca = Math.cos(b.lift);
+  const sa = Math.sin(b.lift);
+  const depth = b.size * 0.36 * b.open * Math.sqrt(grow);
+  const camera = 0.5;
+  for (let i = 0; i < LOOP_NODES; i++) {
+    const f = i / (LOOP_NODES - 1);
+    // Out along the back layer, round the tip, home along the front.
+    const phi = (f - 0.5) * 2 * Math.PI;
+    const c = Math.cos(phi / 2);
+    const reach = Math.pow(c, 1.35);
+    const along = L * reach;
+    const z = depth * Math.sin(phi) * Math.pow(c, 0.5) * 1.2;
+    const sag = b.droop * L * reach * reach;
+    out.x[i] = kx + side * along * ca;
+    out.y[i] = ky - along * sa + sag + z * camera;
+    out.z[i] = z;
+    const full = ease(reach * 1.25);
+    const w = b.half * (0.3 + 0.78 * full) * (0.55 + 0.45 * grow);
+    // The width leans with the loop, more on the front layer.
+    const lean = 0.18 + 0.14 * Math.sin(phi);
+    out.bx[i] = side * w * lean;
+    out.by[i] = w * Math.sqrt(1 - lean * lean) * 0.97;
+    out.bz[i] = w * 0.24;
+    out.pinch[i] = 1 - ease(reach * 1.5);
+  }
+  const T = b.size * b.tail;
+  for (let j = 0; j < TAIL_NODES; j++) {
+    const i = LOOP_NODES + j;
+    const f = (j + 1) / TAIL_NODES;
+    const a = b.spread * (1 - 0.3 * f) + 0.15 * Math.sin(f * 4 + (side > 0 ? 0 : 0.9));
+    const len = T * f * (side > 0 ? 1 : 0.9);
+    out.x[i] = kx + side * Math.sin(a) * len;
+    out.y[i] = ky + Math.cos(a) * len;
+    // Tails ripple towards and away from the viewer, which is what makes satin glint.
+    out.z[i] = -4 + Math.sin(f * 6.2 + (side > 0 ? 0.2 : 2.4)) * b.half * 0.62;
+    const twist = 0.5 * Math.sin(f * 4.4 + (side > 0 ? 3.4 : 5.4));
+    const w = b.half * (0.3 + 0.6 * ease(f * 2.6));
+    out.bx[i] = w * Math.cos(a) * Math.cos(twist);
+    out.by[i] = -side * w * Math.sin(a) * Math.cos(twist);
+    out.bz[i] = w * Math.sin(twist);
+    out.pinch[i] = 1 - ease(f * 3);
+  }
+}
+
+/** The band that wraps the middle. tight goes from 0, barely there, to 1. */
+export function poseKnot(b: BowShape, kx: number, ky: number, tight: number): Strip {
+  'worklet';
+  const n = 9;
+  const s = makeStrip(n);
+  const h = b.half * (1.02 - 0.16 * tight);
+  const w = b.half * (0.86 - 0.2 * tight);
+  for (let i = 0; i < n; i++) {
+    const a = (i / (n - 1) - 0.5) * Math.PI * 0.98;
+    s.x[i] = kx + Math.sin(a) * h * 0.06;
+    s.y[i] = ky + Math.sin(a) * h;
+    s.z[i] = Math.cos(a) * h * 0.8;
+    const round = w * (0.8 + 0.2 * Math.cos(a));
+    s.bx[i] = round;
+    s.by[i] = -round * 0.1;
+    s.bz[i] = 0;
+    s.pinch[i] = 0.35;
+  }
+  return s;
+}

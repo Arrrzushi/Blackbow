@@ -1,326 +1,98 @@
-# Black Bow 🏹
+# Black Bow
 
-A modern, feature-rich React Native social app built with Expo, designed for college students to connect, share, and explore campus life.
+Small plans between two to six friends. A plan isn't real until everyone pulls.
 
-## Overview
+![A parcel with your end of the ribbon hanging down, the same ribbon pulled tight, and the bow it snaps into](docs/hero.jpg)
 
-**Black Bow** is a vibrant mobile application that enables college students to discover people, find events, share anonymous confessions, and manage their profiles—all in one sleek, intuitive interface. Built with cutting-edge React Native technologies and stunning UI/UX design, it creates a seamless social experience across iOS, Android, and Web platforms.
+## What it does
 
-## Features
+Someone wraps a plan: what, when, where. Everyone in it gets one end of a black satin ribbon. You pull your end to say yes. When every end has been pulled the bow ties, and the plan is on.
 
-### 🏠 **Home Dashboard**
-A welcoming hub with quick-access cards to all major features:
-- **Find People** - Swipe through user profiles to discover and connect
-- **Find Events** - Explore upcoming campus events and activities
-- **Confessions** - View and interact with anonymous community confessions
+If it has not tied by the deadline, it comes undone and nobody is told who did not pull. A yes means something because a no costs nothing.
 
-### 🎭 **Shuffle (Discovery)**
-Interactive card-based swiping interface inspired by modern dating apps:
-- Gesture-based swiping to accept/reject profiles
-- Smooth card animations with rotation effects
-- Haptic feedback for tactile user engagement
-- Profile information including name, branch, and year
-- Dummy data with beautiful unsplash images
+- **Table.** Your plans are a pile of parcels, newest on top. There is no feed, no followers and no chat.
+- **Wrap a plan.** Three steps, with the paper changing as you go. What you are doing picks the pattern, the hour picks the colours, and the number of people picks the scale.
+- **Before it ties.** Every end looks the same to everyone. You can let go quietly.
+- **Once it ties.** You get a countdown. You can still let go, but now the group sees it, and the bow slips.
+- **On the day.** Pull a loose end to untie the bow. The parcel opens on the details and a checklist.
+- **Kept.** Plans that happened leave their bow on a shelf.
+- **Pass the phone round.** Each person gets a private turn on one phone. Pulling and not pulling end on the same screen.
 
-### 💬 **Confessions**
-Anonymous community messaging platform:
-- Post confessions anonymously without attribution
-- Community voting system (upvote/downvote)
-- Real-time confession feed
-- Text input with send functionality
-- Haptic feedback for interactions
+## How the ribbon works
 
-### 📅 **Events**
-Campus event discovery and RSVP system:
-- Browse upcoming campus events with details
-- Event cards with images, dates, and locations
-- Event descriptions and RSVP functionality
-- Smooth scrolling interface
-- Haptic feedback on RSVP interactions
+The ribbon is simulated, not played back. The code is in `src/ribbon` and runs as Reanimated worklets on the UI thread, drawn with Skia.
 
-### 👤 **Profile**
-Personal profile management with editing capabilities:
-- Avatar display with profile image
-- Editable fields: Name, Branch, Year, Bio
-- Blur effect on profile card (iOS) with fallback (Android)
-- Profile editing mode with multi-field support
-- Persistent profile state
+- **Rope.** While an end hangs, it is a chain of 29 points under gravity with distance constraints, stepped 120 times a second whatever the frame rate. Pulling past its length raises the tension, which straightens the satin and tugs the parcel. Haptic ticks get closer together as it tightens.
+- **Satin.** Each point carries a position in depth and a width direction, so the ribbon can twist and fold. The strip becomes a small mesh that is lit per vertex. The bright streak is worked out from which way the satin faces, so it slides when the ribbon moves.
+- **The snap.** A bow is the same 29 points given new places: a loop out and back, then a tail. On the last pull every ribbon goes tight, then each point is sprung to its place in the bow from wherever it was, at whatever speed it had.
 
-## Tech Stack
+![Every ribbon pulled tight, the bow halfway through forming, and the finished bow](docs/snap.jpg)
 
-### Frontend
-- **React Native** (v0.76.6) - Cross-platform mobile framework
-- **React** (v18.3.1) - UI library
-- **TypeScript** - Type-safe development
-- **Expo Router** (v4.0.17) - File-based routing with full native support
-- **Expo** (v52.0.33) - Development platform and native modules
+- **Untying.** Pulling a tail shortens its loop. Past the end, the bow opens, slides off, and the paper folds back.
 
-### Animations & Interactions
-- **React Native Reanimated** (v3.16.7) - High-performance animations
-- **React Native Gesture Handler** (v2.23.0) - Advanced gesture recognition
-- **Expo Haptics** - Haptic feedback and vibrations
+The ribbon stops simulating once it has settled, so a still screen costs nothing.
 
-### UI Components & Design
-- **Lucide React Native** (v0.475.0) - Beautiful, consistent icons
-- **Expo Linear Gradient** - Gradient backgrounds
-- **Expo Blur** - Blur effects for modern glass-morphism design
-- **React Navigation** (v7.x) - Bottom tab navigation
+## Keeping a no private
 
-### Native Modules
-- **Expo Constants** - Access app constants and metadata
-- **Expo Linking** - Deep linking support
-- **Expo Splash Screen** - Custom splash screens
-- **Expo Status Bar** - Status bar styling
-- **Expo System UI** - System UI integration
-- **Expo Web Browser** - Web browser functionality
+Saying "3 of 5 have pulled" leaks. The rule the app follows is stricter than hiding names: for every viewer, every screen they can be shown, and every other person, there must be a case where that person pulled and a case where they did not, and both must look exactly the same.
 
-### Tools & Configuration
-- **Prettier** - Code formatting (2-space tabs)
-- **ESLint** - Code quality via Expo Lint
+- A count of zero tells you about everybody, and so does a full count. Hiding the number only at zero does not help, because a missing number then means zero.
+- So zero and one look the same, and so do "all but one" and "all".
+- In a group of three those two pairs overlap and nothing safe is left to say, so no count is shown. From four people up you may see "at least 2 others".
+- The count is taken once an hour. If it moved live, it would point at whoever just put their phone down.
+- At the deadline the pulls are deleted. A plan that missed by one and a plan nobody touched leave identical data behind.
 
-## Project Structure
+With two people, if you pulled and it did not tie, you know. No design can hide that, so the app says it when you pick only one friend.
+
+`src/engine/__tests__/privacy.test.ts` checks the rule by brute force, over every combination of pulls for groups of three to six. It also checks that the obvious designs fail.
+
+## Run it
+
+You need Node 22.13 or newer. The project uses Expo SDK 57.
 
 ```
-blackbow/
-├── app/                          # Expo Router app structure
-│   ├── _layout.tsx              # Root layout with gesture handler wrapper
-│   ├── +not-found.tsx           # 404 fallback screen
-│   └── (tabs)/                  # Tab-based navigation group
-│       ├── _layout.tsx          # Tab navigator configuration
-│       ├── index.tsx            # Home/Dashboard screen
-│       ├── shuffle.tsx          # Profile discovery swiping
-│       ├── confessions.tsx      # Anonymous confessions feed
-│       ├── events.tsx           # Event listing and details
-│       └── profile.tsx          # User profile management
-├── android/                      # Android native code
-│   ├── app/                     # Android app module
-│   │   ├── src/
-│   │   │   ├── main/
-│   │   │   │   ├── java/       # Kotlin/Java source
-│   │   │   │   └── res/        # Android resources
-│   │   │   └── debug/
-│   │   └── build.gradle
-│   ├── build.gradle
-│   ├── gradle.properties
-│   └── settings.gradle
-├── hooks/
-│   └── useFrameworkReady.ts     # Framework initialization hook
-├── assets/
-│   └── images/                  # App icons and images
-├── app.json                     # Expo configuration
-├── package.json                 # Project dependencies
-├── tsconfig.json               # TypeScript configuration
-└── README.md                   # This file
+npm install
+npm run web        # in a browser
+npm run ios        # needs Xcode
+npm run android    # needs Android Studio
 ```
 
-## Getting Started
+Checks and production bundles:
 
-### Prerequisites
-- Node.js (v18+) and npm/yarn
-- Expo CLI (`npm install -g expo-cli`)
-- iOS: Xcode and CocoaPods (for iOS development)
-- Android: Android Studio and Android SDK
-
-### Installation
-
-1. **Clone the repository**
-   ```bash
-   git clone <repository-url>
-   cd blackbow
-   ```
-
-2. **Install dependencies**
-   ```bash
-   npm install
-   # or
-   yarn install
-   ```
-
-3. **Start the development server**
-   ```bash
-   npm run dev
-   ```
-   This starts the Expo development server with telemetry disabled for privacy.
-
-### Running on Different Platforms
-
-**Web**
-```bash
-npm run build:web
-# or for development
-expo start --web
 ```
-
-**Android**
-```bash
-npm run android
-```
-Requires Android SDK and emulator/device connected.
-
-**iOS**
-```bash
-npm run ios
-```
-Requires macOS with Xcode installed.
-
-## Usage Guide
-
-### Home Screen
-- Tap any of the three main cards to navigate to that feature
-- Smooth fade-in animations on load
-
-### Shuffle (Discovery)
-- **Swipe left** to skip a profile (dislike)
-- **Swipe right** to like a profile
-- **Tap X button** to explicitly dislike
-- **Tap ✓ button** to explicitly like
-- Card rotation animates with swipe direction
-- Haptic feedback confirms actions
-
-### Confessions
-- **Write a confession** in the input field at the top
-- **Tap send button** to post anonymously
-- **Upvote/Downvote** confessions using the arrow buttons
-- Vote count displays in real-time
-
-### Events
-- **Scroll** through the event list
-- **View details** including date, location, and description
-- **Tap RSVP Now** to register for an event
-
-### Profile
-- **View your profile** with avatar and details
-- **Tap the edit button** (pencil icon) to enter edit mode
-- **Modify any field** in edit mode
-- **Tap edit button again** to save changes
-
-## Development Scripts
-
-```json
-{
-  "dev": "EXPO_NO_TELEMETRY=1 expo start",     // Start dev server
-  "build:web": "expo export --platform web",   // Build web version
-  "lint": "expo lint",                         // Run ESLint
-  "android": "expo run:android",               // Run on Android
-  "ios": "expo run:ios"                        // Run on iOS
-}
-```
-
-## Key Technologies & Why
-
-| Technology | Why Used |
-|---|---|
-| **Expo Router** | File-based routing with native support; simpler than RN Navigation |
-| **React Native Reanimated** | 60 FPS animations; gesture-driven interactions |
-| **Gesture Handler** | Precise touch event handling for swipe cards |
-| **TypeScript** | Type safety reduces bugs; better developer experience |
-| **Lucide Icons** | Consistent, beautiful icon set across platforms |
-| **Expo Haptics** | Enhanced UX with tactile feedback (non-web) |
-
-## Code Style
-
-The project follows Prettier formatting standards:
-- 2-space tabs
-- Bracket spacing enabled
-- Single quotes for strings
-- Configured in `.prettierrc`
-
-Run linting:
-```bash
+npm test
 npm run lint
+npm run typecheck
+npm run build:web      # dist/web
+npm run build:ios      # dist/ios
+npm run build:android  # dist/android
 ```
 
-## Android Configuration
+The web build is a single page app, so a host has to serve `index.html` for unknown paths. Invite links depend on that.
 
-- **Min SDK**: 24 (Android 7.0)
-- **Target SDK**: 34 (Android 14)
-- **Build Tools**: 35.0.0
-- **Kotlin Version**: 1.9.25
-- **New Architecture**: Enabled for React Native 0.76+
-- **Hermes Engine**: Enabled for faster startup
+The `ios` and `android` folders are generated by Expo and are not in the repository.
 
-## Android Build Setup
+## What needs a key or a server
 
-The Android build includes:
-- Expo modules auto-linking
-- Support for GIF and WebP images
-- Network inspector for development
-- Hermes JavaScript engine
-- React Native New Architecture support
+No keys. There is also no server, and that has a cost you should know about: **a pull on one phone does not reach another phone.** An invite link carries a copy of the plan and never who has pulled. To tie a plan with real friends in this version, pass one phone round the group.
 
-## Customization
+Screens only talk to the `Repository` interface in `src/data/repository.ts`, which today saves to the phone. A synced version would replace that, and would have to run `src/engine` on the server, because the privacy rules only hold if raw pulls never leave it.
 
-### Colors
-Modify colors in:
-- Android: `android/app/src/main/res/values/colors.xml`
-- iOS: Configure in app.json
+The plans and friends you start with are samples and are marked as samples. In a sample plan you can play everyone's ends and move the date, so the whole loop fits in a minute.
 
-### App Name & Icons
-- Update app name in `app.json` and `android/app/src/main/res/values/strings.xml`
-- Add icon at `assets/images/icon.png`
+## Project structure
 
-### API Integration
-Currently using dummy data. To connect real APIs:
-1. Update data fetching in screen components
-2. Add API client library (e.g., axios, fetch)
-3. Implement state management (Context API, Redux)
+- `src/engine` is plain TypeScript with no React: plan states, what each person may see, time zones, paper patterns and invite links.
+- `src/ribbon` is the simulation, the bow, the satin and the parcel drawing.
+- `src/stage` is the live canvas, its layout, and the still pictures used in lists.
+- `src/data` is storage, the store, sample plans and sharing.
+- `src/app` is the screens, routed by Expo Router. `src/plan` and `src/wrap` hold their larger parts.
+- `src/ui` is type, buttons, tags and icons.
 
-## Performance Features
+![The table with a pile of parcels, wrapping a new plan, and an opened parcel](docs/screens.jpg)
 
-- **Optimized Animations**: Reanimated JS thread processing
-- **Lazy Loading**: Route-based code splitting with Expo Router
-- **Image Optimization**: Resizing via URL parameters (`?w=800`)
-- **Gesture Processing**: Off-main-thread gesture handling
-- **Hermes Engine**: Faster JavaScript execution on Android
+## Licence
 
-## Platform Support
+Proprietary, all rights reserved. The fonts are under the SIL Open Font License, with the licence texts in `assets/fonts`: Sansita Swashed by Omnibus-Type and Atkinson Hyperlegible Next by the Braille Institute.
 
-| Platform | Status | Notes |
-|---|---|---|
-| **iOS** | ✅ Full Support | Tested on iOS 13+ |
-| **Android** | ✅ Full Support | API 24+ (Android 7.0+) |
-| **Web** | ✅ Supported | Via expo-web; some animations may vary |
-
-## Accessibility
-
-- Haptic feedback toggleable per device capability
-- High contrast colors for readability
-- Large touch targets (minimum 44x44 points)
-- Semantic HTML in web version
-
-## Contributing
-
-1. Create a feature branch
-2. Make changes and test thoroughly
-3. Run `npm run lint` before committing
-4. Follow the existing code style
-
-## License
-
-Proprietary - All rights reserved
-
-## Support
-
-For issues, feature requests, or questions:
-- Create an issue in the repository
-- Check existing documentation in the README
-- Test on both iOS and Android platforms
-
-## Future Enhancements
-
-- [ ] User authentication and backend integration
-- [ ] Real-time messaging with WebSockets
-- [ ] Location-based event recommendations
-- [ ] Dark mode theme toggle
-- [ ] Notification system
-- [ ] User profiles with photos
-- [ ] Event calendar view
-- [ ] Advanced search and filters
-- [ ] Social sharing features
-- [ ] Analytics and insights
-
----
-
-**Built with ❤️ using React Native & Expo**
-
-*Last updated: January 2026*
+Version 1 was written with Prathmesh Shukla.
