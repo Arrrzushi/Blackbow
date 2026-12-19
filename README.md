@@ -1,84 +1,74 @@
-# Black Bow
+<p align="center">
+  <a href="https://black-bow.black-bow.workers.dev"><img src="docs/hero.webp" width="100%" alt="Four black satin ribbon ends hang over wrapping paper. The last one is pulled, everything goes tight and snaps into a bow. A tag says Black Bow, a plan isn’t real until everyone pulls."></a>
+</p>
 
-Small plans between two to six friends. A plan isn't real until everyone pulls.
+<h1 align="center">Black Bow</h1>
 
-![A tied black bow on momo wrapping paper, filling a laptop window, with a tag that says It’s on](docs/hero.jpg)
+<p align="center">A phone app for small plans between friends. It is only on when everyone has pulled their end of the ribbon.</p>
 
-## What it does
+<p align="center"><a href="https://black-bow.black-bow.workers.dev"><b>Try it</b></a>. No account, and sample plans to play with.</p>
 
-Someone wraps a plan: what, when, where. Everyone in it gets one end of a black satin ribbon. You pull your end to say yes. When every end has been pulled the bow ties on every phone at the same moment, and the plan is on.
+<p align="center"><i>The rest is told by the ribbon.</i></p>
 
-If it has not tied by the deadline, it comes undone and nobody is told who did not pull. A yes means something because a no costs nothing.
+<h2 align="center">I start as a thought about momos</h2>
 
-- **Every plan has its own paper.** The words pick the print, so momos get momos and football gets footballs. The hour picks the colours. The box and the ribbon's woven edge change too, and the bow has one loop for each person.
-- **Two taps.** Chai now, film tonight or football on Sunday, with the people you last planned with already picked.
-- **From your own phones.** Send a link or an eight character code. Nobody makes an account. This needs the small server described below.
-- **Or from one phone.** Pass it round the group. Pulling and not pulling end on the same screen.
-- **After it ties.** You get a countdown and a picture to send. You can still let go, but now the group sees it, and your loop slips.
-- **On the day.** Pull a loose end to untie the bow. The parcel opens on the details and a shared checklist.
-- **Kept.** Plans that happened are sewn into a quilt, paper, bow and all.
+<p align="center">Somebody types a plan. The words pick my paper and the hour picks its colours.<br>Then I get one end for each friend.</p>
 
-There is no feed, no followers and no chat.
+<p align="center">
+  <img src="docs/words.webp" width="270" hspace="7" alt="On a phone, typing Film tonight rolls the momo paper away and prints popcorn. Football on Sunday prints footballs.">
+  <img src="docs/hours.webp" width="270" hspace="7" alt="On a phone, sliding a black tape measure from morning to night turns the same momo paper from yellow to red, pink and blue.">
+</p>
 
-![On a phone: the table, a plan waiting for your end, the quilt of kept plans, and the picture you can send](docs/phone.jpg)
+<h2 align="center">Three phones, one of me</h2>
 
-## How the ribbon works
+<p align="center">Asha and Meera have pulled. Kabir has not, and nobody can see that.<br>Then the last end is pulled. I tie on all three phones at once, with a loop for each friend.</p>
 
-The ribbon is simulated, not played back. The code is in `src/ribbon` and runs as Reanimated worklets on the UI thread, drawn with Skia.
+<p align="center"><img src="docs/together.webp" width="100%" alt="Three phone screens holding one shared plan. Kabir’s end is dragged down, and the bow snaps shut on all three screens at the same moment."></p>
 
-- **Rope.** While an end hangs, it is a chain of 29 points under gravity with distance constraints, stepped 120 times a second whatever the frame rate. Pulling past its length raises the tension, which straightens the satin and tugs the parcel. Haptic ticks and small sounds get closer together as it tightens.
-- **Satin.** Each point carries a position in depth and a width direction, so the ribbon can twist and fold. The strip becomes a small mesh that is lit per vertex. The bright streak is worked out from which way the satin faces, so it slides when the ribbon moves.
-- **The snap.** Each person's ribbon becomes one loop of the bow. On the last pull every ribbon goes tight, then each point springs to its place from wherever it was, at whatever speed it had.
-- **Untying.** Pulling a tail shortens its loop. Past the end, the bow opens, slides off, and the paper folds back.
+<h2 align="center">Sometimes I just fall</h2>
 
-The ribbon stops simulating once it has settled, so a still screen costs nothing. The sounds are made by `scripts/make-sounds.mjs` from filtered noise and struck notes.
+<p align="center">If the deadline comes first, I come undone.<br>One friend short or two, it looks exactly the same. Nobody learns who did not pull.</p>
 
-## Keeping a no private
+<p align="center"><img src="docs/same.webp" width="100%" alt="Asha’s phone in two versions of the same evening. In one Meera pulled too, in the other nobody else did. After the deadline both screens are identical and say, This one didn’t tie."></p>
 
-Until a plan ties, what you are shown depends on your own pull and nothing else. There is no count, not even a rough one.
+<h2 align="center">On the day, pull me loose</h2>
 
-An earlier version said "at least two others" from four people up. That is safe for one person looking at one screen. It stops being safe when two friends compare screens, or when one person opens the link under two names. So the count is gone, and the tests show why it had to go.
+<p align="center">The parcel opens on when, where, who and what to bring.<br>If it really happened, I am sewn into your quilt.</p>
 
-- The rule is checked for every set of friends who might compare notes, not only for one viewer.
-- At the deadline the pulls are deleted. A plan that missed by one and a plan nobody touched leave identical data behind.
-- Letting go before the tie is silent. Letting go after it shows your name.
+<p align="center">
+  <img src="docs/open.webp" width="270" hspace="7" alt="On a phone, a finger pulls the tail of the bow. The ribbon slides off, the paper folds back and the plan’s details are inside.">
+  <img src="docs/quilt.webp" width="270" hspace="7" alt="The quilt on a phone: four stitched squares, each with its own paper and bow, for plans that happened.">
+</p>
 
-Some things no design can hide. With two people, if you pulled and it did not tie, you know. If everyone but one compares notes, they know too. The app says so when you pick only one friend.
+<h2 align="center">What I am made of</h2>
 
-`src/engine/__tests__/privacy.test.ts` and `server/test/parcel.test.ts` check the rule by brute force over every combination of pulls for groups of two to six. The server tests cover every request, every error, forged tokens and what gets written to storage. `npm run test:server` repeats it against the real server on your computer, comparing status, headers and bodies byte for byte. It also checks that a pull takes the same time whoever else is in.
+<p align="center">I am not a video. I am 29 beads that swing and stretch 120 times a second,<br>given width, then lit so the shine slides when I move.</p>
 
-## Run it
+<p align="center"><img src="docs/satin.webp" width="100%" alt="The same ribbon three ways, swinging and pulled tight together: as a string of beads, as a wire mesh, and as black satin."></p>
 
-You need Node 22.13 or newer. The project uses Expo SDK 57.
+<p align="center">And I can keep a secret. Until the last pull, every phone hears the same two words.</p>
+
+<p align="center"><img src="docs/not-yet.svg" width="100%" alt="Three phones pull one by one. Each ribbon runs up to one small server. Every phone says Not yet until the last pull, then all three say It’s on."></p>
+
+<p align="center"><a href="docs/how-it-works.md">How the ribbon and the secret work, in detail</a></p>
+
+---
+
+### Run it
+
+You need Node 22.13 or newer.
 
 ```
 npm install
-npm run web        # in a browser
-npm run ios        # needs Xcode
-npm run android    # needs Android Studio
+npm run web        # or: npm run ios, npm run android
 ```
 
-This runs without a server. Plans stay on the device and everything works by passing one phone round.
+This needs no server and no key. Plans stay on the device and you pass one phone round.
 
-Checks and production bundles:
+<details>
+<summary><b>Pull from your own phones</b>, with the small server</summary>
 
-```
-npm test
-npm run test:server
-npm run lint
-npm run typecheck
-npm run build:web      # dist/web, no server
-npm run build:ios      # dist/ios
-npm run build:android  # dist/android
-```
-
-The web build is a single page app, so a host has to serve `index.html` for unknown paths. Invite links depend on that.
-
-## Pulling from your own phones
-
-`server` holds one Cloudflare Worker. It serves the web app and keeps each shared plan in its own Durable Object. It works on the free Workers plan, which at the time of writing (December 2026) allows 100,000 requests a day and 5 GB of storage. Past the daily limit, requests fail until the next day. Cloudflare can change this, so check the current [Durable Objects pricing](https://developers.cloudflare.com/durable-objects/platform/pricing/) and [Workers limits](https://developers.cloudflare.com/workers/platform/limits/).
-
-To try it on your own computer, with no account:
+`server` is one Cloudflare Worker. To try it on your own computer, with no account:
 
 ```
 npm run build:shared
@@ -87,51 +77,44 @@ npm run server
 
 Open http://localhost:8787 in two different browsers. Wrap a plan in one, send the link to the other, and pull both ends.
 
-To put it online:
-
-1. Make a free Cloudflare account.
-2. Run `npx wrangler login` and allow it in the browser.
-3. Run `npm run deploy`. It builds the web app and uploads it with the server.
-4. Wrangler prints an address ending in `workers.dev`. Open it and wrap a plan.
-
-Cloudflare describes `workers.dev` addresses as meant for personal and hobby projects. For anything bigger, add your own domain in the Cloudflare dashboard.
-
-To use the same server from the phone apps, build them with its address:
+To put it online, make a free Cloudflare account, run `npx wrangler login`, then `npm run deploy`. Wrangler prints an address ending in `workers.dev`. To use that server from the phone apps:
 
 ```
 EXPO_PUBLIC_BLACKBOW_SERVER=https://black-bow.your-name.workers.dev npm run ios
 ```
 
-Invite links open the web app. They do not open the installed app yet, because that needs a domain you own and files that prove it.
+[Costs, limits and what to know before you run it for other people](docs/how-it-works.md#running-the-server)
 
-What to know before you run it for other people:
+</details>
 
-- Pulls are deleted from the plan when it ties or when the deadline passes. The whole plan goes two days after a missed deadline, or a week after the day itself.
-- Cloudflare can restore a Durable Object to any point in the last 30 days. Whoever runs the server could use that, or read a plan that is still open. The app tells people this on its privacy page.
-- There are no accounts, so anyone with the link can pick any name in the plan. They cannot see whether that person has already pulled.
-- The server writes no logs of its own, and Cloudflare's log collection is switched off in `server/wrangler.jsonc`.
+<details>
+<summary><b>Checks and builds</b></summary>
 
-## What needs a key
+```
+npm test
+npm run test:server    # the privacy rule, against the real server on your computer
+npm run lint
+npm run typecheck
+npm run build:web      # dist/web, no server
+npm run build:ios      # dist/ios
+npm run build:android  # dist/android
+```
 
-Nothing. The only setting is `EXPO_PUBLIC_BLACKBOW_SERVER`, and it is optional.
+</details>
 
-The plans and friends you start with are samples and are marked as samples. In a sample plan you can play everyone's ends and move the date, so the whole loop fits in a minute.
+### Built with
 
-## Project structure
+React Native and Expo SDK 57, Skia for drawing, Reanimated for the ribbon, and a Cloudflare Worker with Durable Objects.
 
-- `src/engine` is plain TypeScript with no React: plan states, what each person may see, time zones, papers, quick plans and the messages between phone and server.
-- `src/ribbon` is the simulation, the bow, the satin and the parcel drawing.
-- `src/stage` is the live canvas, its layout, and the still pictures used in lists and for sending.
-- `src/table` places the parcels on the table and the squares in the quilt.
-- `src/data` is storage, the store, the server connection, sample plans and sharing.
-- `src/app` is the screens, routed by Expo Router. `src/plan` and `src/wrap` hold their larger parts.
-- `src/ui` is type, buttons, tags, icons and sound.
-- `server` is the Worker. All its rules are in `server/src/parcel.ts`, which knows nothing about Cloudflare and is tested on its own.
+### Good to know
 
-![The table on a laptop, with three quick plans and three wrapped ones](docs/table.jpg)
+- The three screens above are three browsers on one shared plan. It has not been tested on real phones yet.
+- With only two people, a ribbon that does not tie tells you who did not pull. The app says so.
+- Anyone with the link can pick any name in the plan. There are no accounts.
+- Whoever runs the server could read a plan that is still open. The app's privacy page says this too.
+- Invite links open the web app, not the installed one.
+- The friends and plans in these pictures are made up. The pictures come from the web build at phone size.
 
-## Licence
+### Licence
 
-Proprietary, all rights reserved. The fonts are under the SIL Open Font License, with the licence texts in `assets/fonts`: Sansita Swashed by Omnibus-Type and Atkinson Hyperlegible Next by the Braille Institute.
-
-Version 1 was written with Prathmesh Shukla.
+Proprietary, all rights reserved. The fonts are under the SIL Open Font License, with the texts in `assets/fonts`: Sansita Swashed by Omnibus-Type and Atkinson Hyperlegible Next by the Braille Institute. Version 1 was written with Prathmesh Shukla.
