@@ -67,7 +67,6 @@ export function createPlan(input: NewPlan, now: number): Plan {
     paperHour: wallTime(input.startsAt, input.tz).hour,
     state: 'wrapped',
     pulled: [],
-    hourly: null,
     letGo: [],
     checklist: [],
     createdAt: now,
@@ -75,24 +74,20 @@ export function createPlan(input: NewPlan, now: number): Plan {
   };
 }
 
-const onTheHour = (now: number) => Math.floor(now / HOUR) * HOUR;
-
 function end(plan: Plan, reason: EndReason, at: number): Plan {
   // The pulls are deleted here, not hidden. After this nobody can look them up.
-  return { ...plan, state: 'expired', endReason: reason, endedAt: at, pulled: [], hourly: null };
+  return { ...plan, state: 'expired', endReason: reason, endedAt: at, pulled: [] };
 }
 
 /**
- * Moves a plan forward to `now` with nobody touching it: the deadline falls,
- * or the hourly count catches up. Always run before applying an event.
+ * Moves a plan forward to `now` with nobody touching it: the deadline falls.
+ * Always run before applying an event. A shared plan waits for the server's word,
+ * because it may have tied while this phone was offline.
  */
 export function settle(plan: Plan, now: number): Plan {
   if (plan.state !== 'wrapped' && plan.state !== 'pulling') return plan;
-  if (now >= plan.deadline) return end(plan, 'deadline', plan.deadline);
-  if (plan.state === 'wrapped') return plan;
-  const hour = onTheHour(now);
-  if (plan.hourly && plan.hourly.at >= hour) return plan;
-  return { ...plan, hourly: { at: hour, pulled: plan.pulled } };
+  if (plan.shared) return plan;
+  return now >= plan.deadline ? end(plan, 'deadline', plan.deadline) : plan;
 }
 
 export function isTheDay(plan: Plan, now: number): boolean {
@@ -112,7 +107,7 @@ export function apply(before: Plan, event: PlanEvent, now: number): Outcome {
   switch (event.type) {
     case 'hand-out':
       if (plan.state !== 'wrapped') return no('wrong-state');
-      return yes({ ...plan, state: 'pulling', hourly: { at: onTheHour(now), pulled: [] } });
+      return yes({ ...plan, state: 'pulling' });
 
     case 'pull': {
       if (!isIn(event.by)) return no('not-in-plan');
@@ -126,7 +121,7 @@ export function apply(before: Plan, event: PlanEvent, now: number): Outcome {
       if (plan.pulled.includes(event.by)) return no('already-pulled');
       const pulled = [...plan.pulled, event.by];
       if (pulled.length === plan.people.length) {
-        return yes({ ...plan, state: 'tied', pulled: [], hourly: null });
+        return yes({ ...plan, state: 'tied', pulled: [] });
       }
       return yes({ ...plan, pulled });
     }

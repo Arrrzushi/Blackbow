@@ -13,7 +13,7 @@ export interface Person {
  * tied      every end was pulled before the deadline
  * loosened  tied, then at least one person let go in the open
  * undone    untied on the day, details are out
- * kept      it happened, the bow is on the shelf
+ * kept      it happened, the bow is in the quilt
  * expired   it did not tie, fell apart, or did not happen
  */
 export type PlanState =
@@ -33,10 +33,13 @@ export interface ChecklistItem {
   done: boolean;
 }
 
-/** What the group may learn about pulls, refreshed on the hour only. */
-export interface HourlyCount {
-  at: number;
-  pulled: PersonId[];
+/** A plan that lives on a server too. Your copy knows your own pull and no other. */
+export interface Shared {
+  code: string;
+  /** Proves this device may act for one person in this plan. Never shown, never in a link. */
+  token: string;
+  /** Who you are on the server. */
+  seat: PersonId;
 }
 
 export interface Plan {
@@ -58,7 +61,6 @@ export interface Plan {
   state: PlanState;
   /** Private. Never leaves the engine except through viewFor. Emptied when the plan ties or expires. */
   pulled: PersonId[];
-  hourly: HourlyCount | null;
   /** Public. Only ever filled after the plan has tied. */
   letGo: PersonId[];
   checklist: ChecklistItem[];
@@ -66,6 +68,9 @@ export interface Plan {
   endedAt?: number;
   endReason?: EndReason;
   sample?: boolean;
+  shared?: Shared;
+  /** Set once this phone has played the moment it tied. */
+  celebrated?: boolean;
 }
 
 export const MIN_PEOPLE = 2;

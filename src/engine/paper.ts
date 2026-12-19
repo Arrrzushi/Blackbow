@@ -1,11 +1,13 @@
+import { motifFor, MOTIFS, place, type MotifName, type Piece } from './motifs';
 import { hash, seeded } from './random';
 
 /**
  * Wrapping paper is never chosen, it follows from the plan:
- *   what  picks the pattern family
- *   when  picks the colour pair
+ *   what  picks the print, and prints the thing itself when it knows the word
+ *   when  picks the inks
  *   who   picks the scale, more people means a busier sheet
- * "Other paper" adds a turn, which moves the first two along.
+ * The words also pick the shape of the box and the edging of the ribbon.
+ * "Other paper" adds a turn, which moves all of it along.
  */
 export const FAMILIES = [
   'stripe',
@@ -32,50 +34,64 @@ export const INKS = {
 } as const;
 export type Ink = keyof typeof INKS;
 
-/** [ground, figure] */
-export type Pair = readonly [Ink, Ink];
+/** [ground, figure, accent] */
+export type Trio = readonly [Ink, Ink, Ink];
 
-const MORNING: Pair[] = [
-  ['marigold', 'white'],
-  ['mint', 'white'],
-  ['lilac', 'marigold'],
-  ['white', 'lipstick'],
+const MORNING: Trio[] = [
+  ['marigold', 'white', 'tomato'],
+  ['mint', 'white', 'lipstick'],
+  ['lilac', 'white', 'marigold'],
+  ['white', 'lipstick', 'marigold'],
 ];
-const DAYTIME: Pair[] = [
-  ['tomato', 'lilac'],
-  ['mint', 'cobalt'],
-  ['lipstick', 'marigold'],
-  ['marigold', 'cobalt'],
+const DAYTIME: Trio[] = [
+  ['tomato', 'white', 'marigold'],
+  ['mint', 'cobalt', 'white'],
+  ['lipstick', 'marigold', 'white'],
+  ['marigold', 'cobalt', 'white'],
 ];
-const EVENING: Pair[] = [
-  ['lipstick', 'lilac'],
-  ['cobalt', 'marigold'],
-  ['tomato', 'white'],
-  ['lilac', 'tomato'],
+const EVENING: Trio[] = [
+  ['lipstick', 'lilac', 'white'],
+  ['cobalt', 'marigold', 'lipstick'],
+  ['lilac', 'cobalt', 'tomato'],
+  ['tomato', 'lilac', 'white'],
 ];
-const LATE: Pair[] = [
-  ['cobalt', 'lilac'],
-  ['lipstick', 'white'],
-  ['cobalt', 'mint'],
-  ['tomato', 'marigold'],
+const LATE: Trio[] = [
+  ['cobalt', 'lilac', 'white'],
+  ['lipstick', 'white', 'cobalt'],
+  ['cobalt', 'mint', 'marigold'],
+  ['tomato', 'marigold', 'white'],
 ];
 
-export function pairsForHour(hour: number): Pair[] {
+export function inksForHour(hour: number): Trio[] {
   if (hour >= 5 && hour < 12) return MORNING;
   if (hour >= 12 && hour < 17) return DAYTIME;
   if (hour >= 17 && hour < 21) return EVENING;
   return LATE;
 }
 
+/** Edging woven into the black ribbon. */
+export const TRIMS = ['plain', 'edges', 'centre', 'stitch', 'pair'] as const;
+export type Trim = (typeof TRIMS)[number];
+
+/** The outline of the parcel seen from above. */
+export const SHAPES = ['square', 'wide', 'tall', 'round'] as const;
+export type Shape = (typeof SHAPES)[number];
+
 export interface Paper {
-  family: Family;
+  family: Family | 'motif';
+  /** Set when the family is motif. */
+  motif?: MotifName;
   ground: Ink;
   figure: Ink;
+  accent: Ink;
   /** Size of one repeat, in points at parcel width 300. */
   repeat: number;
   /** Tilt of the pattern in radians. */
   tilt: number;
   seed: number;
+  trim: Trim;
+  trimInk: Ink;
+  shape: Shape;
 }
 
 export interface PaperInput {
@@ -87,12 +103,15 @@ export interface PaperInput {
 
 export function paperFor({ title, hour, people, turn = 0 }: PaperInput): Paper {
   const h = hash(title.trim().toLowerCase());
-  const family = FAMILIES[(h + turn * 3) % FAMILIES.length];
-  const pairs = pairsForHour(hour);
-  const [ground, figure] = pairs[((h >>> 8) + turn) % pairs.length];
+  // What you are doing comes first. After that, every other pattern in turn.
+  const motif = motifFor(title);
+  const geometric = FAMILIES[(h + (motif ? turn - 1 : turn) * 3 + FAMILIES.length) % FAMILIES.length];
+  const family = motif && turn % (FAMILIES.length + 1) === 0 ? 'motif' : geometric;
+  const trios = inksForHour(hour);
+  const [ground, figure, accent] = trios[((h >>> 8) + turn) % trios.length];
   const rnd = seeded(h + turn * 7919);
   const base = 60 - (Math.max(2, Math.min(6, people)) - 2) * 6;
-  const tilts: Record<Family, number[]> = {
+  const tilts: Record<Family | 'motif', number[]> = {
     stripe: [0, Math.PI / 4, -Math.PI / 4],
     gingham: [0, Math.PI / 4],
     dots: [Math.PI / 4, Math.PI / 6],
@@ -103,15 +122,27 @@ export function paperFor({ title, hour, people, turn = 0 }: PaperInput): Paper {
     stars: [0.2, -0.2],
     zigzag: [0, Math.PI / 2],
     blossom: [0.1, -0.1],
+    motif: [-0.14, 0.12],
   };
   const options = tilts[family];
+  const repeat = base * (0.92 + rnd() * 0.2) * (family === 'motif' ? 1.5 : 1);
+  const tilt = options[Math.floor(rnd() * options.length)];
+  const seed = Math.floor(rnd() * 0xffffffff);
+  const trim = TRIMS[((h >>> 13) + turn) % TRIMS.length];
+  // White or marigold show up best on black, then whatever the paper has.
+  const bright = [accent, figure, ground].filter((i) => i !== 'cobalt' && i !== 'tomato');
   return {
     family,
+    ...(family === 'motif' && motif ? { motif } : {}),
     ground,
     figure,
-    repeat: base * (0.92 + rnd() * 0.2),
-    tilt: options[Math.floor(rnd() * options.length)],
-    seed: Math.floor(rnd() * 0xffffffff),
+    accent,
+    repeat,
+    tilt,
+    seed,
+    trim,
+    trimInk: bright[(h >>> 17) % bright.length] ?? 'white',
+    shape: SHAPES[((h >>> 20) + turn) % SHAPES.length],
   };
 }
 
@@ -163,12 +194,15 @@ export function printSheet(paper: Paper, width: number, height: number, scale = 
 
   const solid: string[] = [];
   const soft: string[] = [];
+  /** Third ink. */
+  const third: string[] = [];
+  const stack: Layer[] = [];
 
   switch (paper.family) {
     case 'stripe': {
       for (let i = -n; i <= n; i++) {
         solid.push(rect(i * u, -reach, u * 0.42, reach * 2));
-        soft.push(rect(i * u + u * 0.62, -reach, u * 0.1, reach * 2));
+        third.push(rect(i * u + u * 0.62, -reach, u * 0.14, reach * 2));
       }
       break;
     }
@@ -194,7 +228,7 @@ export function printSheet(paper: Paper, width: number, height: number, scale = 
       for (let i = -m; i <= m; i++) {
         for (let j = -m; j <= m; j++) {
           if (seen(i * g, j * g, g)) solid.push(disc(i * g, j * g, g * 0.27));
-          if (seen((i + 0.5) * g, (j + 0.5) * g, g)) solid.push(disc((i + 0.5) * g, (j + 0.5) * g, g * 0.1));
+          if (seen((i + 0.5) * g, (j + 0.5) * g, g)) third.push(disc((i + 0.5) * g, (j + 0.5) * g, g * 0.12));
         }
       }
       break;
@@ -210,7 +244,7 @@ export function printSheet(paper: Paper, width: number, height: number, scale = 
           const ring = (R: number, r: number) =>
             `M${P(x - R, y)}A${f(R)} ${f(R)} 0 0 1 ${P(x + R, y)}L${P(x + r, y)}A${f(r)} ${f(r)} 0 0 0 ${P(x - r, y)}Z`;
           solid.push(ring(g * 0.49, g * 0.37));
-          solid.push(`M${P(x - g * 0.2, y)}A${f(g * 0.2)} ${f(g * 0.2)} 0 0 1 ${P(x + g * 0.2, y)}Z`);
+          third.push(`M${P(x - g * 0.2, y)}A${f(g * 0.2)} ${f(g * 0.2)} 0 0 1 ${P(x + g * 0.2, y)}Z`);
         }
       }
       break;
@@ -237,7 +271,7 @@ export function printSheet(paper: Paper, width: number, height: number, scale = 
               : kind < 0.75
                 ? disc(x, y, g * 0.16)
                 : poly([local(0, -0.24), local(0.23, 0.16), local(-0.23, 0.16)]);
-          ((kind * 10) % 1 < 0.35 ? soft : solid).push(shape);
+          ((kind * 10) % 1 < 0.4 ? third : solid).push(shape);
         }
       }
       break;
@@ -296,7 +330,7 @@ export function printSheet(paper: Paper, width: number, height: number, scale = 
           const t1 = rnd() * 0.7;
           const t2 = rnd() * 0.7;
           if (seen(i * g, j * g, g)) solid.push(star(i * g, j * g, g * 0.31, t1));
-          if (seen((i + 0.5) * g, (j + 0.5) * g, g)) solid.push(star((i + 0.5) * g, (j + 0.5) * g, g * 0.14, t2));
+          if (seen((i + 0.5) * g, (j + 0.5) * g, g)) third.push(star((i + 0.5) * g, (j + 0.5) * g, g * 0.15, t2));
         }
       }
       break;
@@ -310,7 +344,7 @@ export function printSheet(paper: Paper, width: number, height: number, scale = 
         const pts: Pt[] = [];
         for (let i = -runs; i <= runs; i++) pts.push([i * step, j * g + (i & 1 ? step * 0.5 : -step * 0.5)]);
         for (let i = runs; i >= -runs; i--) pts.push([i * step, j * g + g * 0.46 + (i & 1 ? step * 0.5 : -step * 0.5)]);
-        solid.push(poly(pts));
+        (j % 3 === 0 ? third : solid).push(poly(pts));
       }
       break;
     }
@@ -327,15 +361,48 @@ export function printSheet(paper: Paper, width: number, height: number, scale = 
             const a = turn + (k * Math.PI * 2) / 5;
             solid.push(disc(x + Math.cos(a) * g * 0.19, y + Math.sin(a) * g * 0.19, g * 0.145));
           }
-          soft.push(disc(x + g * 0.5, y, g * 0.06));
+          third.push(disc(x, y, g * 0.1), disc(x + g * 0.5, y, g * 0.06));
         }
       }
       break;
     }
+    case 'motif': {
+      const { main, mini }: { main: readonly Piece[]; mini: readonly Piece[] } = MOTIFS[paper.motif ?? 'chai'];
+      const g = u;
+      const m = Math.ceil(reach / g) + 1;
+      const size = (g / 100) * 0.74;
+      const inks = { figure: paper.figure, accent: paper.accent, ground: paper.ground };
+      // Pieces never overlap another print, so each piece can be one layer.
+      const printAll = (pieces: readonly Piece[], spots: { x: number; y: number; turn: number; s: number }[]) => {
+        for (const piece of pieces) {
+          stack.push({ ink: inks[piece.ink], opacity: 1, d: spots.map((p) => place(piece.d, ...at(p.x, p.y), p.s, p.turn + paper.tilt)).join('') });
+        }
+      };
+      const big: { x: number; y: number; turn: number; s: number }[] = [];
+      const small: typeof big = [];
+      // An even lattice of threes, with a small piece in every other gap.
+      const c = g * 0.866;
+      const across = Math.ceil(reach / c) + 1;
+      for (let i = -across; i <= across; i++) {
+        for (let j = -m; j <= m; j++) {
+          const t1 = (rnd() - 0.5) * 0.5;
+          const t2 = (rnd() - 0.5) * 1.1;
+          const x = i * c;
+          const y = (j + (i & 1 ? 0.5 : 0)) * g;
+          if (seen(x, y, g * 0.5)) big.push({ x, y, turn: t1 + ((i + j) & 1 ? 0.2 : -0.16), s: size });
+          if (seen(x + c / 3, y + g * 0.5, g * 0.3)) small.push({ x: x + c / 3, y: y + g * 0.5, turn: t2, s: size * 0.3 });
+        }
+      }
+      printAll(mini, small);
+      printAll(main, big);
+      break;
+    }
   }
 
+  if (stack.length) return { ground: INKS[paper.ground], layers: stack };
   const layers: Layer[] = [];
   if (soft.length) layers.push({ ink: paper.figure, opacity: 0.5, d: soft.join('') });
   if (solid.length) layers.push({ ink: paper.figure, opacity: 1, d: solid.join('') });
+  if (third.length) layers.push({ ink: paper.accent, opacity: 1, d: third.join('') });
   return { ground: INKS[paper.ground], layers };
 }

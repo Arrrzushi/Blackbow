@@ -135,7 +135,7 @@ export function formatClock(w: Pick<WallTime, 'hour' | 'minute'>): string {
 export function formatDay(epoch: number, tz: string, now: number): string {
   const diff = dayNumber(epoch, tz) - dayNumber(now, tz);
   const w = wallTime(epoch, tz);
-  if (diff === 0) return w.hour >= 17 ? 'Tonight' : 'Today';
+  if (diff === 0) return w.hour >= 18 ? 'Tonight' : 'Today';
   if (diff === 1) return 'Tomorrow';
   if (diff === -1) return 'Yesterday';
   const year = w.year === wallTime(now, tz).year ? '' : ` ${w.year}`;

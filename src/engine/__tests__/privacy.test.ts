@@ -3,6 +3,7 @@ import { apply, createPlan, settle } from '../plan';
 import { viewFor } from '../privacy';
 import { DAY, HOUR } from '../time';
 import type { Plan } from '../types';
+import { coalitions, leaks, worlds, type World } from './worlds';
 
 const now = Date.UTC(2026, 11, 18, 10, 20);
 const ids = ['a', 'b', 'c', 'd', 'e', 'f'];
@@ -16,61 +17,37 @@ function open(n: number): Plan {
   return apply(p, { type: 'hand-out' }, now).plan;
 }
 
-/** Every combination of pulls that has not tied, with the hourly count caught up. */
-function worlds(n: number): { bits: number; plan: Plan }[] {
-  const out = [];
-  for (let bits = 0; bits < (1 << n) - 1; bits++) {
-    let plan = open(n);
-    for (let i = 0; i < n; i++) {
-      if (bits & (1 << i)) plan = apply(plan, { type: 'pull', by: ids[i] }, now + i).plan;
-    }
-    out.push({ bits, plan: settle(plan, now + HOUR) });
-  }
-  return out;
-}
+/** Every combination of pulls that has not tied. */
+const plans = (n: number): World<Plan>[] =>
+  worlds(n, (pulls) => pulls.reduce((p, i) => apply(p, { type: 'pull', by: ids[i] }, now + i).plan, open(n)));
 
-/**
- * For each viewer, put worlds that look the same in one bucket. In every bucket,
- * every other person must appear both with and without a pull.
- */
-function leaks(n: number, show: (plan: Plan, viewer: string) => unknown): string[] {
-  const found: string[] = [];
-  for (let v = 0; v < n; v++) {
-    const buckets = new Map<string, number[]>();
-    for (const w of worlds(n)) {
-      const screen = JSON.stringify(show(w.plan, ids[v]));
-      buckets.set(screen, [...(buckets.get(screen) ?? []), w.bits]);
-    }
-    for (const [screen, bits] of buckets) {
-      for (let o = 0; o < n; o++) {
-        if (o === v) continue;
-        const yes = bits.filter((b) => b & (1 << o)).length;
-        if (yes === 0 || yes === bits.length) found.push(`${ids[v]} learns ${ids[o]} from ${screen}`);
-      }
-    }
-  }
-  return found;
-}
-
-const later = now + HOUR + 1;
+const later = now + HOUR;
 
 describe('nobody can work out another person before it ties', () => {
-  it.each([3, 4, 5, 6])('group of %i, every combination of pulls, every viewer', (n) => {
-    expect(leaks(n, (p, v) => viewFor(p, v, later))).toEqual([]);
+  it.each([2, 3, 4, 5, 6])('group of %i: every combination of pulls, every set of friends comparing screens', (n) => {
+    expect(leaks(n, plans(n), (p, v) => viewFor(p, ids[v], later))).toEqual([]);
   });
 
-  it('group of 2: the only thing learned is what not tying already says', () => {
-    const found = leaks(2, (p, v) => viewFor(p, v, later));
-    expect(found).toHaveLength(2);
-    for (const line of found) expect(line).toContain('"pulled":true');
+  it('checks every set of friends, up to all but one', () => {
+    expect(coalitions(4)).toHaveLength(4 + 6 + 4);
   });
 
   it('the test itself catches the obvious designs', () => {
-    const others = (p: Plan, v: string) => p.pulled.filter((x) => x !== v).length;
-    const own = (p: Plan, v: string) => p.pulled.includes(v);
-    expect(leaks(5, (p, v) => [own(p, v), others(p, v)])).not.toEqual([]);
+    const own = (p: Plan, v: number) => p.pulled.includes(ids[v]);
+    const others = (p: Plan, v: number) => p.pulled.filter((x) => x !== ids[v]).length;
+    expect(leaks(5, plans(5), (p, v) => [own(p, v), others(p, v)])).not.toEqual([]);
     // "Show the total once it reaches two" looks safe and is not.
-    expect(leaks(5, (p, v) => [own(p, v), p.pulled.length >= 2 ? p.pulled.length : null])).not.toEqual([]);
+    expect(leaks(5, plans(5), (p, v) => [own(p, v), p.pulled.length >= 2 ? p.pulled.length : null])).not.toEqual([]);
+  });
+
+  it('a count with both ends blurred is safe for one viewer and not for two', () => {
+    const blurred = (p: Plan, v: number) => {
+      const k = p.pulled.filter((x) => x !== ids[v]).length;
+      return [p.pulled.includes(ids[v]), k < 2 ? 'hidden' : `at least ${Math.min(k, 3)}`];
+    };
+    const found = leaks(5, plans(5), blurred);
+    expect(found.filter((l) => l.who.length === 1)).toEqual([]);
+    expect(found.filter((l) => l.who.length === 2).length).toBeGreaterThan(0);
   });
 });
 
@@ -78,27 +55,13 @@ describe('after it fails to tie', () => {
   it.each([2, 3, 4, 5, 6])('group of %i: every failed plan looks identical to everyone', (n) => {
     const screens = new Set<string>();
     const stored = new Set<string>();
-    for (const w of worlds(n)) {
-      const dead = settle(w.plan, now + 2 * DAY);
+    for (const w of plans(n)) {
+      const dead = settle(w.value, now + 2 * DAY);
       stored.add(JSON.stringify(dead));
       for (const v of ids.slice(0, n)) screens.add(JSON.stringify(viewFor(dead, v, now + 2 * DAY)));
     }
     expect(screens.size).toBe(1);
     expect(stored.size).toBe(1);
-  });
-});
-
-describe('timing', () => {
-  it('the count moves on the hour, not when someone pulls', () => {
-    let p = open(6);
-    for (const by of ['b', 'c', 'd']) p = apply(p, { type: 'pull', by }, now + 1000).plan;
-    expect(viewFor(p, 'a', now + 2000).progress).toEqual({ kind: 'hidden', why: 'too-few' });
-    const hour = Date.UTC(2026, 11, 18, 11);
-    expect(viewFor(p, 'a', hour).progress).toEqual({ kind: 'at-least', others: 3, asOf: hour });
-    // Someone lets go quietly. The screen does not react either.
-    p = apply(p, { type: 'let-go', by: 'd' }, hour + 1000).plan;
-    expect(viewFor(p, 'a', hour + 2000).progress).toMatchObject({ others: 3 });
-    expect(viewFor(p, 'a', hour + HOUR).progress).toMatchObject({ others: 2 });
   });
 });
 

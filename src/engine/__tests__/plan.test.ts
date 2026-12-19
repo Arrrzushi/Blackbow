@@ -55,7 +55,6 @@ describe('pulling', () => {
   });
   it('keeps no record of the order once tied', () => {
     expect(tied().pulled).toEqual([]);
-    expect(tied().hourly).toBeNull();
   });
   it('lets someone change their mind quietly', () => {
     const p = run(open(), [pull('a'), letGo('a'), pull('b'), pull('c')]);
@@ -79,7 +78,7 @@ describe('deadline', () => {
   });
   it('deletes the pulls when it does not tie', () => {
     const p = settle(run(open(), [pull('a'), pull('b')]), base.deadline + 5 * DAY);
-    expect(p).toMatchObject({ state: 'expired', endReason: 'deadline', endedAt: base.deadline, pulled: [], hourly: null });
+    expect(p).toMatchObject({ state: 'expired', endReason: 'deadline', endedAt: base.deadline, pulled: [] });
     expect(JSON.stringify(p)).not.toContain('"pulled":["');
   });
   it('also ends plans that were never handed out', () => {
@@ -123,7 +122,7 @@ describe('the day', () => {
     expect(why(undone(), { type: 'keep' }, base.startsAt - 1)).toBe('not-started-yet');
     expect(run(undone(), [{ type: 'keep' }], base.startsAt)).toMatchObject({ state: 'kept', endedAt: base.startsAt });
   });
-  it('a plan that did not happen does not reach the shelf', () => {
+  it('a plan that did not happen is never kept', () => {
     expect(run(undone(), [{ type: 'did-not-happen' }], base.startsAt).endReason).toBe('did-not-happen');
   });
   it('runs the shared checklist', () => {
