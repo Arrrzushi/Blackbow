@@ -3,6 +3,8 @@ import { makeStrip, type Strip } from './strip';
 
 /**
  * The ribbon on the plan screen. Rope 0 is yours, the rest belong to friends.
+ * When it ties, every rope folds into a loop of the bow, so a bow for four has
+ * four loops and each of them used to be somebody's end.
  *
  * Two kinds of motion share the same nodes:
  *   rope   verlet points with distance constraints, used while ends hang, get
@@ -95,7 +97,6 @@ export interface Sim {
 
 const STEP = 1 / 120;
 const GRAVITY = 1500;
-const FRIEND_NODES = 16;
 /** Tension at each haptic tick. They bunch up towards the end. */
 export const TICKS = [0.16, 0.31, 0.44, 0.56, 0.66, 0.75, 0.83, 0.9, 0.96];
 
@@ -126,10 +127,10 @@ export function giveAt(past: number, pull: number): number {
   return pull * 0.78 * (1 - Math.exp(-1.6 * p));
 }
 
-/** One loop slipped, tails longer. Still a bow, clearly not a happy one. */
-export function loosenedBow(b: BowShape): BowShape {
+/** The loops of whoever let go have slipped. Still a bow, clearly not a happy one. */
+export function loosenedBow(b: BowShape, gone: number[] = [1]): BowShape {
   'worklet';
-  return { ...b, right: 0.94, left: 0.6, droop: 0.62, lift: 0.1, open: 0.95, tail: b.tail * 1.22, spread: 0.36 };
+  return { ...b, slip: b.slip.map((_, i) => (gone.includes(i) ? 1 : 0)), droop: b.droop + 0.1, tail: b.tail * 1.1, spread: b.spread * 0.8 };
 }
 
 function tailPast(sim: Sim): number {
@@ -206,12 +207,12 @@ function poseSlide(out: Strip, sim: Sim, side: number): void {
   }
 }
 
-/** Where every node of one half wants to be right now. */
+/** Where every node of one rope wants to be right now. */
 function target(sim: Sim, half: number): Strip {
   'worklet';
   const s = sim.stage;
   const side = half === 0 ? 1 : -1;
-  const out = makeStrip(HALF_NODES);
+  const out = makeStrip(sim.ropes[half].n);
   if (sim.mode === 'dropped') {
     poseFallen(out, s, side);
     return out;
@@ -225,8 +226,8 @@ function target(sim: Sim, half: number): Strip {
   const u = sim.undone;
   const near = 1 - clamp(u * 1.25, 0, 1);
   const far = 1 - clamp((u - 0.45) / 0.55, 0, 1);
-  const mine = sim.grabbed === side;
-  const other = sim.grabbed === -side;
+  const mine = half < 2 && sim.grabbed === side;
+  const other = half < 2 && sim.grabbed === -side;
   const shape: BowShape = {
     size: b.size,
     half: b.half,
@@ -237,8 +238,12 @@ function target(sim: Sim, half: number): Strip {
     spread: b.spread,
     right: side > 0 ? b.right * (mine ? near : other ? far : 1) : b.right,
     left: side < 0 ? b.left * (mine ? near : other ? far : 1) : b.left,
+    loops: sim.ropes.length,
+    slip: b.slip,
+    back: b.back * (1 - clamp((u - 0.2) / 0.7, 0, 1)),
   };
-  poseHalf(out, shape, side, s.knotX, ky);
+  poseHalf(out, shape, half, s.knotX, ky);
+  if (half > 1) return out;
   // Tails drift a little in the breeze.
   const sway = sim.breeze * 0.05;
   for (let j = 0; j < TAIL_NODES; j++) {
@@ -271,7 +276,8 @@ function target(sim: Sim, half: number): Strip {
 
 function settlePose(sim: Sim): void {
   'worklet';
-  for (let h = 0; h < 2; h++) {
+  const many = sim.mode === 'bow' ? sim.ropes.length : 2;
+  for (let h = 0; h < many; h++) {
     const r = sim.ropes[h];
     const p = target(sim, h);
     for (let i = 0; i < r.n; i++) {
@@ -486,7 +492,7 @@ function solvePose(sim: Sim, half: number, dt: number): void {
   'worklet';
   const r = sim.ropes[half];
   const p = target(sim, half);
-  const held = sim.grabbed === (half === 0 ? 1 : -1);
+  const held = half < 2 && sim.grabbed === (half === 0 ? 1 : -1);
   for (let i = 0; i < r.n; i++) {
     const f = i / (r.n - 1);
     // Near the knot first, then the tips. That lag is what makes it whip.
@@ -515,7 +521,7 @@ function solvePose(sim: Sim, half: number, dt: number): void {
 
 function retract(sim: Sim, r: Rope, dt: number): void {
   'worklet';
-  // Spare ends run back through the knot and out of sight.
+  // A ribbon that never became a loop slides away with whoever held it.
   const s = sim.stage;
   const k = 1 - Math.exp(-(sim.mode === 'dropped' ? 4 : 17) * dt);
   for (let i = 0; i < r.n; i++) {
@@ -628,12 +634,16 @@ function advance(sim: Sim, dt: number): SimEvent[] {
     a.left += (b.left - a.left) * g;
     a.tail += (b.tail - a.tail) * g;
     a.spread += (b.spread - a.spread) * g;
+    for (let i = 0; i < a.slip.length; i++) a.slip[i] += (b.slip[i] - a.slip[i]) * g * 0.6;
   }
 
   if (sim.mode === 'bow' || sim.mode === 'dropped' || sim.mode === 'fall') {
     solvePose(sim, 0, dt);
     if (sim.ropes.length > 1) solvePose(sim, 1, dt);
-    for (let i = 2; i < sim.ropes.length; i++) if (sim.t < 1.4 && sim.mode !== 'fall') retract(sim, sim.ropes[i], dt);
+    for (let i = 2; i < sim.ropes.length; i++) {
+      if (sim.mode === 'bow') solvePose(sim, i, dt);
+      else if (sim.t < 1.4) retract(sim, sim.ropes[i], dt);
+    }
   } else {
     for (let i = 0; i < sim.ropes.length; i++) solveRope(sim, sim.ropes[i], i, dt);
   }
@@ -648,7 +658,7 @@ export function createSim(stage: Stage, mode: Mode, opts: { waiting?: boolean; c
   for (let i = 0; i < stage.exits.length; i++) {
     const e = stage.exits[i];
     const d = Math.sqrt((e.x - kx) * (e.x - kx) + (e.y - ky) * (e.y - ky));
-    ropes.push(makeRope(i === 0 ? HALF_NODES : FRIEND_NODES, kx, ky, e.x, e.y, d * 1.14 + 12, 1.7 + i * 2.1, true));
+    ropes.push(makeRope(i === 0 ? HALF_NODES : LOOP_NODES, kx, ky, e.x, e.y, d * 1.14 + 12, 1.7 + i * 2.1, true));
   }
   const tied = mode === 'bow';
   const sim: Sim = {
@@ -673,7 +683,7 @@ export function createSim(stage: Stage, mode: Mode, opts: { waiting?: boolean; c
     waiting: opts.waiting ?? false,
     auto: false,
     autoT: 0,
-    bow: { ...stage.bow },
+    bow: { ...stage.bow, slip: stage.bow.slip.slice() },
     breeze: 1,
     asleep: false,
     carry: 0,
@@ -716,7 +726,7 @@ export function step(sim: Sim, seconds: number): SimEvent[] {
   }
   if (sim.grabbed === 0 && sim.t > 2 && sim.breeze < 0.05 && sim.mode !== 'gather' && sim.mode !== 'fall') {
     let fastest = 0;
-    const live = sim.mode === 'bow' || sim.mode === 'dropped' ? 2 : sim.ropes.length;
+    const live = sim.mode === 'dropped' ? 2 : sim.ropes.length;
     for (let i = 0; i < live; i++) {
       const r = sim.ropes[i];
       for (let k = 0; k < r.n; k += 3) fastest = Math.max(fastest, Math.abs(r.vx[k]) + Math.abs(r.vy[k]));
@@ -774,7 +784,7 @@ export function dress(sim: Sim, index: number): Strip {
     out.bz[i] = w * Math.sin(twist);
     out.pinch[i] = (1 - gather) * 0.8;
   }
-  if ((sim.mode === 'bow' || sim.mode === 'dropped' || sim.mode === 'fall') && index < 2) {
+  if (sim.mode === 'bow' || ((sim.mode === 'dropped' || sim.mode === 'fall') && index < 2)) {
     const p = target(sim, index);
     for (let i = 0; i < n; i++) {
       const m = smooth((sim.t - 0.05 * (i / n)) / 0.3);

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { BOW } from '../bow';
-import { createSim, dress, setMode, step, TICKS, type Sim, type SimEvent, type Stage } from '../sim';
+import { createSim, dress, loosenedBow, setMode, startAuto, step, TICKS, wake, type Sim, type SimEvent, type Stage } from '../sim';
 import { skin } from '../strip';
 
 const stage: Stage = {
@@ -137,5 +137,29 @@ describe('ribbon', () => {
       run(sim, 2);
       expect(finite(sim)).toBe(true);
     }
+  });
+
+  it('lets each loop slip on its own, even when two people let go at different times', () => {
+    const bow = { ...BOW, loops: 4 };
+    const sim = createSim({ ...stage, bow }, 'bow');
+    run(sim, 12);
+    expect(sim.asleep).toBe(true);
+    const slipped = () => sim.bow.slip.slice(0, 4).map((v) => Math.round(v));
+    for (const [gone, expected] of [[[0], [1, 0, 0, 0]], [[0, 2], [1, 0, 1, 0]]]) {
+      sim.stage = { ...stage, bow: loosenedBow(bow, gone) };
+      wake(sim);
+      run(sim, 1.5);
+      expect(slipped()).toEqual(expected);
+    }
+  });
+
+  it('commits when the pull is asked for while the ends are still flying out', () => {
+    const sim = createSim(stage, 'slack', { waiting: true });
+    run(sim, 0.2);
+    sim.waiting = false;
+    sim.unfurl = 0;
+    setMode(sim, 'slack');
+    startAuto(sim);
+    expect(run(sim, 3)).toContain('commit');
   });
 });

@@ -2,59 +2,105 @@ import { BOW } from '../ribbon/bow';
 import type { Box } from '../ribbon/parcel';
 import { loosenedBow, type Stage } from '../ribbon/sim';
 
-/** Once tied, the parcel comes closer and fills the room the ribbons needed. */
-export interface Closer {
-  scale: number;
-  dy: number;
+/** A friend's name, printed where their ribbon leaves the screen. */
+export interface Label {
+  x: number;
+  y: number;
+  /** Which edge of the label sits on x. */
+  anchor: 'left' | 'right' | 'middle';
 }
 
 export interface StageLayout {
-  closer: Closer;
   box: Box;
   stage: Stage;
-  /** Where to print each friend's name, next to where their ribbon leaves. */
-  labels: { side: 'left' | 'right'; y: number }[];
+  labels: Label[];
 }
 
-const SLOTS: [side: -1 | 1, dy: number][] = [
-  [-1, -44],
-  [1, -34],
-  [1, 86],
-  [-1, 94],
-  [-1, 24],
+export interface Space {
+  width: number;
+  height: number;
+  /** Lowest point of whatever sits at the top of the paper. */
+  top: number;
+  friends: number;
+  /** People who let go, as loop numbers: 0 is you, 1 the first friend. */
+  gone?: number[];
+  /** On a wide screen, where the tag with the words begins. */
+  tagLeft?: number;
+}
+
+const OFF = 30;
+
+/** On a laptop the paper fills the window and the words hang on a tag at the right. */
+function wideStage(width: number, height: number, friends: number, gone: number[], tagLeft: number): StageLayout {
+  const knotX = tagLeft * 0.52;
+  const knotY = height * 0.42;
+  const size = Math.min(tagLeft * 0.27, height * 0.32, 330);
+  const half = size * 0.265;
+  const pull = Math.min(150, height * 0.15);
+  const reach = height - 26 - pull * 0.78 - knotY;
+  const bow = { ...BOW, size, half, loops: friends + 1 };
+  const exits = [
+    { x: -OFF, y: knotY - height * 0.2 },
+    { x: knotX + size * 1.15, y: -OFF },
+    { x: -OFF, y: knotY + height * 0.24 },
+    { x: knotX + size * 1.5, y: height + OFF },
+    { x: knotX - size * 1.05, y: -OFF },
+  ].slice(0, friends);
+  const labels: Label[] = exits.map((e) =>
+    e.x < 0 ? { x: 18, y: e.y + half, anchor: 'left' } : { x: e.x - half * 1.1 + (e.y < 0 ? 0 : -half), y: e.y < 0 ? 18 : height - 50, anchor: e.y < 0 ? 'right' : 'right' },
+  );
+  return {
+    box: { x: -40, y: -60, width: width + 80, height: height + 120, depth: 0, knot: { x: knotX, y: knotY }, print: Math.max(1.5, height / 470) },
+    stage: { width, height, knotX, knotY, floorY: knotY + height * 0.24, reach, pull, half: half * 0.8, bow: gone.length ? loosenedBow(bow, gone) : bow, exits },
+    labels,
+  };
+}
+
+/** Sides and heights at which friends' ribbons leave a phone, from the knot. */
+const PHONE: [side: -1 | 1, dy: number][] = [
+  [-1, -0.3],
+  [1, -0.22],
+  [1, 0.5],
+  [-1, 0.56],
+  [-1, 0.14],
 ];
 
-/** Fits parcel, ribbons and the length of the pull into whatever space is left under the tag. */
-export function layoutStage(width: number, height: number, top: number, friends: number, loosened: boolean): StageLayout {
-  const room = height - top;
-  const w = Math.min(width * 0.54, room * 0.46, 232);
-  const h = w * 0.84;
-  const box: Box = { x: (width - w) / 2, y: top, width: w, height: h, depth: w * 0.11 };
+/**
+ * The screen is the parcel. Its paper runs off the edges, the knot sits in the
+ * free part of it, and every ribbon leads away to somebody.
+ */
+export function layoutStage({ width, height, top, friends: asked, gone = [], tagLeft }: Space): StageLayout {
+  // While you are still choosing people there is room for one. A bow needs two loops.
+  const friends = Math.max(1, asked);
+  if (tagLeft !== undefined) return wideStage(width, height, friends, gone, tagLeft);
+  const depth = 20;
+  // The edge of the parcel shows above the words, so the cut end can hang over it.
+  const edge = height - 54;
+  const room = edge - top;
   const knotX = width / 2;
-  const knotY = box.y + h / 2;
-  const pull = Math.min(112, room * 0.22);
-  // The cut end must still be on the stage when the ribbon is fully pulled.
-  const reach = Math.max(h * 0.5 + 56, height - knotY - pull * 0.82 - 16);
-  const k = w / 208;
-  const bow = { ...BOW, size: 102 * k, half: 27 * k };
-  const scale = Math.min(1.34, (width - 64) / w, (room - 64) / (h * 1.5));
-  // Sits a little above the middle of the free space, so the tails have room.
-  const dy = top + (room - h * scale) * 0.36 - box.y * scale;
+  const size = Math.min(width * 0.36, room * 0.39, 200);
+  const half = size * 0.265;
+  const knotY = top + room * (friends > 1 ? 0.47 : 0.42);
+  const pull = Math.min(112, height * 0.16);
+  const reach = height - 12 - pull * 0.78 - knotY;
+  const bow = { ...BOW, size, half, loops: friends + 1 };
+  const spots = PHONE.slice(0, friends).map(([side, dy]) => ({ side, y: knotY + dy * room * 0.5 }));
+  const left = -24;
+  const up = Math.min(160, height * 0.3);
   return {
-    closer: { scale, dy },
-    box,
+    box: { x: left, y: -up, width: width - left * 2, height: edge + up, depth, knot: { x: knotX, y: knotY }, print: Math.max(1.15, width / 300) },
     stage: {
       width,
       height,
       knotX,
       knotY,
-      floorY: box.y + h + box.depth + 46 * k,
+      floorY: knotY + room * 0.28,
       reach,
       pull,
-      half: 22 * k,
-      bow: loosened ? loosenedBow(bow) : bow,
-      exits: SLOTS.slice(0, friends).map(([side, dy]) => ({ x: side < 0 ? -24 : width + 24, y: knotY + dy * k })),
+      half: half * 0.86,
+      bow: gone.length ? loosenedBow(bow, gone) : bow,
+      exits: spots.map(({ side, y }) => ({ x: side < 0 ? -OFF : width + OFF, y })),
     },
-    labels: SLOTS.slice(0, friends).map(([side, dy]) => ({ side: side < 0 ? 'left' : 'right', y: knotY + dy * k })),
+    labels: spots.map(({ side, y }) => ({ x: side < 0 ? 10 : width - 10, y: y + half * 0.8, anchor: side < 0 ? 'left' : 'right' })),
   };
 }
