@@ -45,7 +45,7 @@ describe('store', () => {
     expect(again.get()).toMatchObject({ status: 'ready', plans: before });
   });
 
-  it('samples cover a plan one pull from tying, a tied one and a shelf', async () => {
+  it('samples cover a plan one pull from tying, a tied one and some kept ones', async () => {
     const { store } = await ready();
     const states = store.get().plans.map((p) => p.state);
     expect(states).toEqual(['pulling', 'pulling', 'tied', 'kept', 'kept', 'kept']);

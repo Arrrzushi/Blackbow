@@ -2,6 +2,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import type { Person, Plan } from '../engine/types';
 
 export interface Settings {
+  sound: boolean;
   haptics: boolean;
   calm: boolean;
 }
@@ -14,7 +15,7 @@ export interface Book {
   settings: Settings;
 }
 
-export const EMPTY_BOOK: Book = { me: null, people: [], plans: [], settings: { haptics: true, calm: false } };
+export const EMPTY_BOOK: Book = { me: null, people: [], plans: [], settings: { sound: true, haptics: true, calm: false } };
 
 /**
  * Where the book lives. The app only ever talks to this, so a synced version

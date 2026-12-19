@@ -135,6 +135,7 @@ export function samplePlans(me: Person, now: number, tz: string): Plan[] {
       });
       run({ type: 'keep' }, startsAt + 3 * HOUR);
     }
-    return settle(plan, now);
+    // The ones that tied before you arrived have nothing left to show you.
+    return settle(plan.state === 'pulling' ? plan : { ...plan, celebrated: true }, now);
   });
 }
