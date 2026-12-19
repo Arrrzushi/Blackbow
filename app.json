@@ -9,11 +9,11 @@
     "userInterfaceStyle": "light",
     "ios": {
       "supportsTablet": true,
-      "bundleIdentifier": "com.anonymous.blackbow",
+      "bundleIdentifier": "com.arrrzushi.blackbow",
       "infoPlist": { "CADisableMinimumFrameDurationOnPhone": true }
     },
     "android": {
-      "package": "com.anonymous.blackbow",
+      "package": "com.arrrzushi.blackbow",
       "adaptiveIcon": {
         "foregroundImage": "./assets/images/icon-foreground.png",
         "backgroundColor": "#F0307C"
@@ -26,6 +26,7 @@
     },
     "plugins": [
       "expo-router",
+      ["expo-audio", { "microphonePermission": false, "recordAudioAndroid": false, "enableBackgroundPlayback": false }],
       [
         "expo-font",
         {

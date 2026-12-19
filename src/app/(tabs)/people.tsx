@@ -5,6 +5,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { store, useBook } from '../../data/use-store';
 import type { Person } from '../../engine/types';
 import { Field, IconButton, LineButton, RibbonButton } from '../../ui/controls';
+import { useFrame } from '../../ui/frame';
 import { Sheet } from '../../ui/sheet';
 import { T } from '../../ui/text';
 import { color, GUTTER } from '../../ui/theme';
@@ -12,18 +13,19 @@ import { color, GUTTER } from '../../ui/theme';
 export default function People() {
   const { me, people } = useBook();
   const inset = useSafeAreaInsets();
+  const { wide } = useFrame();
   const [name, setName] = useState('');
   const [editing, setEditing] = useState<Person | null>(null);
   const add = () => {
     if (store.addPerson(name)) setName('');
   };
   return (
-    <ScrollView style={styles.fill} contentContainerStyle={{ paddingTop: inset.top + 18, paddingBottom: 40 }} keyboardShouldPersistTaps="handled">
+    <ScrollView style={styles.fill} contentContainerStyle={[{ paddingTop: wide ? 18 : inset.top + 18, paddingBottom: 40 }, wide && styles.wide]} keyboardShouldPersistTaps="handled">
       <View style={styles.head}>
-        <T as="title" style={{ flex: 1 }}>
+        <T as={wide ? 'hero' : 'title'} style={{ flex: 1 }}>
           People
         </T>
-        <IconButton icon="gear" label="Settings" onPress={() => router.push('/settings')} />
+        {wide ? null : <IconButton icon="gear" label="Settings" onPress={() => router.push('/settings')} />}
       </View>
       <View style={styles.body}>
         <Field
@@ -97,6 +99,7 @@ function Edit({ person, isMe, onClose }: { person: Person; isMe: boolean; onClos
 
 const styles = StyleSheet.create({
   fill: { flex: 1, backgroundColor: '#FFFFFF' },
+  wide: { maxWidth: 720 + GUTTER, paddingLeft: 56 - GUTTER },
   head: { paddingHorizontal: GUTTER, paddingBottom: 14, flexDirection: 'row', alignItems: 'center' },
   body: { paddingHorizontal: GUTTER, gap: 22 },
   row: { minHeight: 60, flexDirection: 'row', alignItems: 'center', gap: 10, borderBottomWidth: 1, borderBottomColor: color.line },

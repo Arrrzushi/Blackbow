@@ -1,16 +1,13 @@
 import { useFonts } from 'expo-font';
 import { Stack } from 'expo-router';
 import { useEffect } from 'react';
-import { StatusBar, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { StatusBar, StyleSheet, View } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { store, useBook } from '../data/use-store';
 import { LineButton, RibbonButton } from '../ui/controls';
-import { PaperSheet, useFrame } from '../ui/frame';
 import { T } from '../ui/text';
 import { COLUMN, GUTTER } from '../ui/theme';
-
-const BACKDROP = { family: 'scallop', ground: 'lipstick', figure: 'lilac', repeat: 74, tilt: 0, seed: 11 } as const;
 
 export default function RootLayout() {
   const [fontsReady, fontError] = useFonts({
@@ -20,8 +17,6 @@ export default function RootLayout() {
     AtkinsonHyperlegibleNext_600SemiBold: require('../../assets/fonts/AtkinsonHyperlegibleNext_600SemiBold.ttf'),
   });
   const book = useBook();
-  const { wide } = useFrame();
-  const window = useWindowDimensions();
 
   useEffect(() => {
     store.start();
@@ -32,8 +27,7 @@ export default function RootLayout() {
     <GestureHandlerRootView style={styles.root}>
       <SafeAreaProvider>
         <StatusBar barStyle="dark-content" />
-        {wide ? <PaperSheet paper={BACKDROP} width={window.width} height={window.height} style={StyleSheet.absoluteFill} /> : null}
-        <View style={[styles.column, wide && styles.wide]}>
+        <View style={styles.fill}>
           {!ready ? null : book.status === 'unreadable' ? (
             <Unreadable />
           ) : (
@@ -71,8 +65,7 @@ function Unreadable() {
 
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: '#FFFFFF' },
-  column: { flex: 1, width: '100%', maxWidth: COLUMN, alignSelf: 'center', backgroundColor: '#FFFFFF', overflow: 'hidden' },
-  wide: { boxShadow: '0 0 0 6px #000000' },
-  broken: { flex: 1, justifyContent: 'center', padding: GUTTER, gap: 18 },
+  fill: { flex: 1, backgroundColor: '#FFFFFF' },
+  broken: { flex: 1, width: '100%', maxWidth: COLUMN, alignSelf: 'center', justifyContent: 'center', padding: GUTTER, gap: 18 },
   unsaved: { backgroundColor: '#B3200A', paddingHorizontal: GUTTER, paddingTop: 10, paddingBottom: 22 },
 });

@@ -1,10 +1,11 @@
 import { router } from 'expo-router';
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
-import { sharePlan, type Shared } from '../data/share';
+import { sendInvite, type Shared } from '../data/share';
 import { store, useBook } from '../data/use-store';
 import type { PlanView } from '../engine/privacy';
 import type { Plan } from '../engine/types';
+import { showCode } from '../engine/wire';
 import { Choice, LineButton, RibbonButton } from '../ui/controls';
 import { goBack } from '../ui/nav';
 import { Sheet } from '../ui/sheet';
@@ -83,18 +84,30 @@ export function MoreSheet({ plan, view, now, open, onClose, onLetGo, onHandRound
     <Sheet open={open} title={plan.title} onClose={close}>
       {pulling ? (
         <View style={styles.block}>
-          <RibbonButton label="Share the invite" onPress={async () => setSent(await sharePlan(plan, now))} />
+          {plan.shared ? (
+            <View>
+              <T as="label" tone="soft">
+                The code, if the link won’t do
+              </T>
+              <T as="title" selectable accessibilityLabel={plan.shared.code.split('').join(' ')}>
+                {showCode(plan.shared.code)}
+              </T>
+            </View>
+          ) : null}
+          <RibbonButton label="Send the link" onPress={async () => setSent(await sendInvite(plan, now))} />
           {sent && SHARE_WORDS[sent] ? (
             <T as="small" accessibilityLiveRegion="polite">
               {SHARE_WORDS[sent]}
             </T>
           ) : null}
           <T as="small" tone="soft">
-            The link carries the plan, never who has pulled. This version has no server, so a pull on another phone stays on that phone. To settle it together, pass this one round.
+            {plan.shared
+              ? 'Whoever opens it picks their name and holds their own end. Nothing shows who has opened it.'
+              : 'This plan lives on this phone. The link carries a copy of it, and a pull on another phone stays there. To settle it together, pass this one round.'}
           </T>
         </View>
       ) : null}
-      {pulling && !plan.sample ? (
+      {pulling && !plan.sample && !plan.shared ? (
         <LineButton
           label="Pass the phone round"
           onPress={() => {
@@ -123,7 +136,7 @@ export function MoreSheet({ plan, view, now, open, onClose, onLetGo, onHandRound
       <LineButton label="How who-pulled stays private" onPress={() => (close(), router.push('/privacy'))} />
       <LineButton
         label="Throw this parcel away"
-        hint="Removes it from this phone"
+        hint={plan.shared && pulling ? 'Takes it off this phone. Let go first if you pulled and changed your mind' : 'Removes it from this phone'}
         onPress={() => {
           close();
           goBack();

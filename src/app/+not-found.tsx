@@ -5,7 +5,7 @@ import { T } from '../ui/text';
 
 export default function NotFound() {
   return (
-    <Screen title="Nothing wrapped here">
+    <Screen title="Nothing wrapped here" loose>
       <T>That address doesn’t lead to a screen.</T>
       <RibbonButton label="Go to the table" onPress={() => router.replace('/')} />
     </Screen>

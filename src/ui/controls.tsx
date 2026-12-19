@@ -2,6 +2,7 @@ import { useId, useState, type ReactNode } from 'react';
 import { Pressable, StyleSheet, TextInput, View, type StyleProp, type TextInputProps, type ViewStyle } from 'react-native';
 import Animated, { cubicBezier } from 'react-native-reanimated';
 import Svg, { Defs, LinearGradient, Path, Stop } from 'react-native-svg';
+import { store, useBook } from '../data/use-store';
 import { Icon, type IconName } from './icons';
 import { T } from './text';
 import { color, font } from './theme';
@@ -98,6 +99,12 @@ export function IconButton({ icon, label, onPress, style }: { icon: IconName; la
       <Icon name={icon} />
     </Pressable>
   );
+}
+
+/** Sound on or off, one tap from anywhere the ribbon makes a noise. */
+export function SoundButton({ style }: { style?: StyleProp<ViewStyle> }) {
+  const { sound } = useBook().settings;
+  return <IconButton icon={sound ? 'sound' : 'mute'} label={sound ? 'Turn sound off' : 'Turn sound on'} onPress={() => store.changeSettings({ sound: !sound })} style={style} />;
 }
 
 interface FieldProps extends TextInputProps {

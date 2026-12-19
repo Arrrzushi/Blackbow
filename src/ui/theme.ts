@@ -17,6 +17,7 @@ export const font = {
 } as const;
 
 export const type = {
+  hero: { fontFamily: font.display, fontSize: 40, lineHeight: 43, letterSpacing: -0.5 },
   huge: { fontFamily: font.display, fontSize: 52, lineHeight: 56, letterSpacing: -0.5 },
   title: { fontFamily: font.display, fontSize: 36, lineHeight: 40, letterSpacing: -0.3 },
   head: { fontFamily: font.display, fontSize: 27, lineHeight: 32 },
@@ -30,6 +31,21 @@ export const type = {
 
 export type TypeName = keyof typeof type;
 
+/** What a laptop changes. Display sizes open up, reading sizes barely move. */
+export const wideType: Partial<Record<TypeName, { fontSize: number; lineHeight: number; letterSpacing?: number }>> = {
+  hero: { fontSize: 68, lineHeight: 70, letterSpacing: -1.4 },
+  huge: { fontSize: 76, lineHeight: 78, letterSpacing: -1.4 },
+  title: { fontSize: 46, lineHeight: 50, letterSpacing: -0.6 },
+  head: { fontSize: 30, lineHeight: 35 },
+  tag: { fontSize: 23, lineHeight: 27 },
+  body: { fontSize: 18, lineHeight: 26 },
+  strong: { fontSize: 18, lineHeight: 26 },
+  small: { fontSize: 16, lineHeight: 23 },
+  label: { fontSize: 16, lineHeight: 22 },
+};
+
 export const GUTTER = 22;
-/** The app is drawn for a phone. Wider screens get a phone-wide column. */
-export const COLUMN = 460;
+/** Longest comfortable measure for reading screens and sheets. */
+export const COLUMN = 560;
+/** From here up the paper fills the window and the words hang on a tag. */
+export const WIDE = 900;

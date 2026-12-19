@@ -6,7 +6,7 @@ import { scheduleOnRN } from 'react-native-worklets';
 import Svg, { Rect, Text as SvgText } from 'react-native-svg';
 import { formatClock } from '../engine/time';
 import { IconButton } from '../ui/controls';
-import { feel } from '../ui/feel';
+import { click } from '../ui/feel';
 import { T } from '../ui/text';
 import { font } from '../ui/theme';
 
@@ -28,7 +28,7 @@ export function TimeTape({ minutes, onChange, width, calm }: { minutes: number; 
     (i: number) => {
       if (latest.current === i) return;
       latest.current = i;
-      feel('tick');
+      click();
       onChange(i * STEP);
     },
     [onChange],

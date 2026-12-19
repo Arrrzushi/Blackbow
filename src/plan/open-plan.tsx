@@ -5,51 +5,56 @@ import Animated, { FadeIn } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { store, useBook } from '../data/use-store';
 import type { PlanView } from '../engine/privacy';
-import { hash } from '../engine/random';
 import { countdown, deviceZone } from '../engine/time';
 import type { ChecklistItem, Plan } from '../engine/types';
-import { keepsakeImage, looseRibbonImage, paperOf } from '../stage/pictures';
+import { looseRibbonImage, paperOf, patchImage, weaveOf } from '../stage/pictures';
 import { Field, IconButton, LineButton, RibbonButton } from '../ui/controls';
 import { PaperSheet, useFrame } from '../ui/frame';
 import { Icon } from '../ui/icons';
 import { goBack } from '../ui/nav';
 import { T } from '../ui/text';
 import { color, GUTTER } from '../ui/theme';
+import { Postcard } from './panel';
 import { namesOf, whenLine } from './words';
 
+/** Height of the bow at the top of a kept plan. */
+const KEPT = 300;
+
 /** Margins of the white inside, shared with the unwrapping animation. */
-export function insideOf(width: number, height: number, top: number) {
+export function insideOf(width: number, height: number, top: number, wide = false) {
+  if (wide) {
+    const w = Math.min(640, width - 240);
+    return { x: (width - w) / 2, y: 56, width: w, height: height - 56 };
+  }
   return { x: 14, y: top + 62, width: width - 28, height: height - top - 62 };
 }
 
 /** The parcel after it has been untied: details and a checklist on the open paper. */
 export function OpenPlan({ plan, view, now, calm }: { plan: Plan; view: PlanView; now: number; calm: boolean }) {
   const { me } = useBook();
-  const { width, height } = useFrame();
+  const { width, height, wide } = useFrame();
   const inset = useSafeAreaInsets();
   const paper = useMemo(() => {
     const p = paperOf(plan);
     return { ...p, ground: p.figure, figure: p.ground };
   }, [plan]);
-  const inside = insideOf(width, height, inset.top);
+  const inside = insideOf(width, height, inset.top, wide);
   const kept = plan.state === 'kept';
+  const [sure, setSure] = useState(false);
   const started = now >= plan.startsAt;
   const left = countdown(plan.startsAt - now);
-  const bow = useMemo(
-    () => (kept ? keepsakeImage(paperOf(plan), hash(plan.id), 150, 156) : ''),
-    [kept, plan],
-  );
+  const bow = useMemo(() => (kept ? patchImage(plan.id, paperOf(plan), plan.people.length, Math.round(inside.width), KEPT) : ''), [kept, plan, inside.width]);
 
-  const ribbon = looseRibbonImage(Math.round(inside.width), 120);
+  const ribbon = looseRibbonImage(Math.round(inside.width), 120, weaveOf(paper));
 
   return (
     <View style={styles.fill}>
       <Animated.View entering={calm ? undefined : FadeIn.duration(180)} style={StyleSheet.absoluteFill}>
-        <PaperSheet paper={paper} width={width} height={height} scale={(width / 300) * 1.3} />
+        <PaperSheet paper={paper} width={width} height={height} scale={wide ? Math.max(1.5, height / 470) : (width / 300) * 1.3} />
       </Animated.View>
       <ScrollView contentContainerStyle={{ paddingTop: inside.y, paddingHorizontal: inside.x, minHeight: '100%' }} keyboardShouldPersistTaps="handled">
-        <View style={[styles.sheet, { paddingBottom: inset.bottom + 8 }]}>
-          {kept ? <Image source={{ uri: bow }} style={styles.bow} accessible={false} /> : null}
+        <View style={[styles.sheet, wide && { paddingHorizontal: 48, paddingTop: 40 }, { paddingBottom: inset.bottom + 8 }]}>
+          {kept ? <Image source={{ uri: bow }} style={{ width: inside.width, height: KEPT, marginTop: wide ? -40 : -24, marginLeft: wide ? -48 : 2 - GUTTER }} accessible={false} /> : null}
           <View style={{ gap: 4 }}>
             <T as="title">{plan.title}</T>
             {!kept && !started ? (
@@ -78,20 +83,22 @@ export function OpenPlan({ plan, view, now, calm }: { plan: Plan; view: PlanView
             </View>
           ) : (
             <T as="small" tone="soft">
-              Once it has started you can keep the bow on your shelf.
+              Once it has started you can sew the bow into your quilt.
             </T>
           )}
           {!kept && !started && plan.sample ? <LineButton label="Sample: skip to after it starts" onPress={() => store.moveSample(plan.id, 'after')} /> : null}
+          {kept ? <Postcard plan={plan} quiet /> : null}
           {kept ? (
             <LineButton
-              label="Take it off the shelf"
+              label={sure ? 'Press again to delete it' : 'Take it out of the quilt'}
               onPress={() => {
+                if (!sure) return setSure(true);
                 store.throwAway(plan.id);
                 goBack();
               }}
             />
           ) : null}
-          <Image source={{ uri: ribbon }} style={{ width: inside.width, height: 120, marginTop: 'auto', marginLeft: 2 - GUTTER }} accessible={false} />
+          <Image source={{ uri: ribbon }} style={{ width: inside.width, height: 120, marginTop: 'auto', marginLeft: wide ? -48 : 2 - GUTTER }} accessible={false} />
         </View>
       </ScrollView>
       <View style={[styles.bar, { top: inset.top + 8 }]}>
@@ -174,7 +181,6 @@ function Item({ item, planId, readOnly }: { item: ChecklistItem; planId: string;
 const styles = StyleSheet.create({
   fill: { flex: 1, backgroundColor: '#FFFFFF' },
   sheet: { flexGrow: 1, backgroundColor: '#FFFFFF', paddingHorizontal: GUTTER - 2, paddingTop: 24, gap: 24 },
-  bow: { width: 150, height: 156, marginBottom: -8, marginLeft: -8, transform: [{ rotate: '-2deg' }] },
   facts: { gap: 8 },
   fact: { flexDirection: 'row', gap: 10, alignItems: 'baseline' },
   end: { gap: 10, paddingTop: 6 },

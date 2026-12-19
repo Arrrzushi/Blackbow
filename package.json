@@ -1,5 +1,5 @@
 {
-  "name": "blackbow",
+  "name": "black-bow",
   "main": "index",
   "version": "2.0.0",
   "private": true,
@@ -9,22 +9,31 @@
     "android": "expo run:android",
     "web": "npm run canvaskit && expo start --web",
     "canvaskit": "node scripts/copy-canvaskit.mjs",
-    "build:web": "npm run canvaskit && expo export --platform web --output-dir dist/web",
-    "build:ios": "expo export --platform ios --output-dir dist/ios",
-    "build:android": "expo export --platform android --output-dir dist/android",
+    "sounds": "node scripts/make-sounds.mjs",
+    "build:web": "npm run canvaskit && expo export --clear --platform web --output-dir dist/web",
+    "build:shared": "npm run canvaskit && EXPO_PUBLIC_BLACKBOW_SERVER=here expo export --clear --platform web --output-dir dist/shared",
+    "build:ios": "expo export --clear --platform ios --output-dir dist/ios",
+    "build:android": "expo export --clear --platform android --output-dir dist/android",
+    "server": "WRANGLER_SEND_METRICS=false wrangler dev --config server/wrangler.jsonc --port 8787",
+    "deploy": "npm run build:shared && wrangler deploy --config server/wrangler.jsonc",
     "lint": "eslint . --max-warnings 0",
-    "typecheck": "tsc --noEmit",
-    "test": "vitest run"
+    "typecheck": "tsc --noEmit && tsc -p server",
+    "test": "vitest run",
+    "test:server": "tsx server/test/wire.ts"
   },
   "dependencies": {
     "@react-native-async-storage/async-storage": "2.2.0",
     "@shopify/react-native-skia": "2.6.2",
     "expo": "~57.0.34",
+    "expo-asset": "~57.0.22",
+    "expo-audio": "~57.0.5",
     "expo-constants": "~57.0.25",
+    "expo-file-system": "~57.0.7",
     "expo-font": "~57.0.4",
     "expo-haptics": "~57.0.3",
     "expo-linking": "~57.0.14",
     "expo-router": "~57.0.32",
+    "expo-sharing": "~57.0.27",
     "react": "19.2.3",
     "react-dom": "19.2.3",
     "react-native": "0.86.3",
@@ -37,11 +46,13 @@
     "react-native-worklets": "0.10.1"
   },
   "devDependencies": {
+    "@cloudflare/workers-types": "^5.20261217.1",
     "@types/react": "~19.2.0",
     "eslint": "^9.39.0",
     "eslint-config-expo": "~57.0.2",
     "tsx": "^4.20.0",
     "typescript": "~5.9.3",
-    "vitest": "^4.0.0"
+    "vitest": "^4.0.0",
+    "wrangler": "^4.176.0"
   }
 }
