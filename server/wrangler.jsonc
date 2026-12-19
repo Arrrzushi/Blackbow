@@ -1,0 +1,17 @@
+{
+  "$schema": "../node_modules/wrangler/config-schema.json",
+  "name": "black-bow",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-12-01",
+  "send_metrics": false,
+  // Nothing about a plan should end up in a log.
+  "observability": { "enabled": false },
+  "assets": {
+    "directory": "../dist/shared",
+    "binding": "ASSETS",
+    "not_found_handling": "single-page-application",
+    "run_worker_first": ["/api/*"]
+  },
+  "durable_objects": { "bindings": [{ "name": "PLANS", "class_name": "PlanObject" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["PlanObject"] }]
+}
